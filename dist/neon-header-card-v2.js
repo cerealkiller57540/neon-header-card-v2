@@ -1,4 +1,4 @@
-/* ── neon-header-card-v2 v4.4.3 ── */
+/* ── neon-header-card-v2 v4.4.4 ── */
 /**
  * neon-header-card-v2
  *
@@ -64,7 +64,7 @@
  *  Pour du contenu dynamique (états, templates, HTML), utiliser neon-markdown-card.
  */
 
-const NHV2_VERSION = '4.4.3';
+const NHV2_VERSION = '4.4.4';
 
 // ── Device detection — préfixé NHV2_ ────────────────────────────
 const NHV2_IS_IPAD = /iPad/.test(navigator.userAgent) ||
@@ -177,12 +177,40 @@ function nhv2BuildConfig(raw) {
     glitch_burst_len:   Math.max(.1, nhv2Num(r.shared?.glitch_burst_len, 1)),
   };
 
+  nhv2CssSafe(title, NHV2_CSS_TEXT);
+  nhv2CssSafe(subtitle, NHV2_CSS_TEXT);
+  nhv2CssSafe(shared, NHV2_CSS_SHARED);
   return {
     mode: r.mode ?? 'title',
     title,
     subtitle,
     shared,
   };
+}
+
+// Valeurs de config interpolées dans les déclarations du <style> : une valeur invalide pour sa
+// propriété (`red;}:host{…}` créerait une règle) reprend son défaut.
+const NHV2_CSS_TEXT = {
+  color: ['color', null], icon_color: ['color', null], glow_color: ['color', null],
+  gradient_from: ['color', null], gradient_to: ['color', null], text_shadow: ['text-shadow', null],
+  font_weight: ['font-weight', 600],
+};
+const NHV2_CSS_SHARED = {
+  padding: ['padding', '8px 16px'], bg_color: ['background', null], bg_opacity: ['opacity', null],
+  border_color: ['border-color', null], border_width: ['border-width', null],
+  border_style: ['border-style', 'solid'], align_h: ['text-align', 'left'],
+};
+function nhv2CssOk(prop, v) {
+  if (typeof v === 'number') return Number.isFinite(v);
+  if (typeof v !== 'string' || /[<>{};]/.test(v)) return false;
+  // nombre nu (« 600 », « 0.8 ») : valeur CSS valide telle quelle ou convertie en px par le rendu
+  return /^\s*-?\d*\.?\d+\s*$/.test(v) || !!globalThis.CSS?.supports?.(prop, v);
+}
+function nhv2CssSafe(sec, keys) {
+  for (const [k, [prop, def]] of Object.entries(keys))
+    if (sec[k] != null && sec[k] !== '' && !nhv2CssOk(prop, sec[k])) sec[k] = def;
+  // nom de police : une apostrophe fermerait la chaîne CSS '…'
+  if (sec.font_family != null && !/^[\w \-]+$/.test(String(sec.font_family))) sec.font_family = null;
 }
 
 // ── Random helpers for animations ───────────────────────────────
