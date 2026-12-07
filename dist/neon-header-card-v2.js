@@ -1,4 +1,4 @@
-/* ── neon-header-card-v2 v4.4.4 ── */
+/* ── neon-header-card-v2 v4.4.5 ── */
 /**
  * neon-header-card-v2
  *
@@ -64,7 +64,7 @@
  *  Pour du contenu dynamique (états, templates, HTML), utiliser neon-markdown-card.
  */
 
-const NHV2_VERSION = '4.4.4';
+const NHV2_VERSION = '4.4.5';
 
 // ── Device detection — préfixé NHV2_ ────────────────────────────
 const NHV2_IS_IPAD = /iPad/.test(navigator.userAgent) ||
@@ -202,7 +202,7 @@ const NHV2_CSS_SHARED = {
 };
 function nhv2CssOk(prop, v) {
   if (typeof v === 'number') return Number.isFinite(v);
-  if (typeof v !== 'string' || /[<>{};]/.test(v)) return false;
+  if (typeof v !== 'string' || /[<>{};]|\/\*|\*\//.test(v)) return false;
   // nombre nu (« 600 », « 0.8 ») : valeur CSS valide telle quelle ou convertie en px par le rendu
   return /^\s*-?\d*\.?\d+\s*$/.test(v) || !!globalThis.CSS?.supports?.(prop, v);
 }
