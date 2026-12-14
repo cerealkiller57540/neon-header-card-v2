@@ -1,4 +1,4 @@
-/* ── neon-header-card-v2 v4.4.5 ── */
+/* ── neon-header-card-v2 v4.4.6 ── */
 /**
  * neon-header-card-v2
  *
@@ -64,7 +64,7 @@
  *  Pour du contenu dynamique (états, templates, HTML), utiliser neon-markdown-card.
  */
 
-const NHV2_VERSION = '4.4.5';
+const NHV2_VERSION = '4.4.6';
 
 // ── Device detection — préfixé NHV2_ ────────────────────────────
 const NHV2_IS_IPAD = /iPad/.test(navigator.userAgent) ||
@@ -689,7 +689,7 @@ class NeonHeaderCardV2Editor extends HTMLElement {
     return `<div class="field"><label>${_t(label)}</label>
       <div style="display:flex;gap:4px;align-items:center">
         <input type="number" data-section="${section}" data-key="${key}" data-px="1"
-               value="${isNaN(num)?'':num}" placeholder="${_t(defaultVal)}" min="0" step="1" style="flex:1"/>
+               value="${isNaN(num)?'':num}" placeholder="${nhv2EscAttr(_t(defaultVal))}" min="0" step="1" style="flex:1"/>
         <span style="font-size:11px;color:var(--ned-label)">px</span>
       </div></div>`;
   }
