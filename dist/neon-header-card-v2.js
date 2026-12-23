@@ -1,4 +1,4 @@
-/* ── neon-header-card-v2 v4.4.6 ── */
+/* ── neon-header-card-v2 v4.4.7 ── */
 /**
  * neon-header-card-v2
  *
@@ -64,7 +64,7 @@
  *  Pour du contenu dynamique (états, templates, HTML), utiliser neon-markdown-card.
  */
 
-const NHV2_VERSION = '4.4.6';
+const NHV2_VERSION = '4.4.7';
 
 // ── Device detection — préfixé NHV2_ ────────────────────────────
 const NHV2_IS_IPAD = /iPad/.test(navigator.userAgent) ||
@@ -457,6 +457,9 @@ class NeonHeaderCardV2Editor extends HTMLElement {
     `;
     this._attachListeners();
     this._applyDeps();
+    this._syncPickers();
+    // éditeur construit avant son insertion : les var() ne se résolvent qu'une fois dans le document
+    if (!this.isConnected) requestAnimationFrame(() => this._syncPickers());
   }
 
   // onglets utiles selon le mode (titre seul → pas d'onglet Sous-titre, et inversement)
@@ -715,9 +718,31 @@ class NeonHeaderCardV2Editor extends HTMLElement {
     const v = this._get(section, key) || '';
     return `<div class="field"><label>${_t(label)}</label>
       <div class="color-row">
-        <input type="color" data-section="${section}" data-key="${key}" value="${nhv2EscAttr(v||defaultHex)}" ${!v?'style="opacity:0.4"':''}/>
+        <input type="color" data-section="${section}" data-key="${key}" data-default="${defaultHex}" value="${defaultHex}" ${!v?'style="opacity:0.4"':''}/>
         <input type="text"  data-section="${section}" data-key="${key}" value="${nhv2EscAttr(v)}" placeholder="${_t('var(--primary-color) ou #hex')}" class="color-text"/>
       </div></div>`;
+  }
+
+  // <input type="color"> n'accepte que #rrggbb : toute autre valeur (var(), rgb(), vide) y devient noire.
+  _pickHex(css) {
+    if (!css) return null;
+    if (/^#[0-9a-f]{6}$/i.test(css)) return css;
+    const probe = document.createElement('span');
+    probe.style.color = css;
+    if (!probe.style.color) return null;
+    probe.style.display = 'none';
+    this.appendChild(probe);
+    const m = getComputedStyle(probe).color.match(/^rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+    probe.remove();
+    return m ? '#' + m.slice(1, 4).map(n => (+n).toString(16).padStart(2, '0')).join('') : null;
+  }
+
+  _syncPickers() {
+    this.querySelectorAll('input[type="color"][data-section]').forEach(p => {
+      const v = this._get(p.dataset.section, p.dataset.key);
+      p.style.opacity = v ? '' : '0.4';
+      if (document.activeElement !== p) p.value = this._pickHex(String(v)) || p.dataset.default;
+    });
   }
 
   _iconPicker(label, section, key) {
@@ -832,13 +857,14 @@ class NeonHeaderCardV2Editor extends HTMLElement {
         else               val = inp.value || null;
         this._set(section, key, val);
         this._applyDeps();
+        this._syncPickers();
       });
     });
   }
 
   _syncEditor() {
     this.querySelectorAll('[data-section][data-key]').forEach(inp => {
-      if (document.activeElement === inp) return;
+      if (document.activeElement === inp || inp.type === 'color') return;
       const v = this._get(inp.dataset.section, inp.dataset.key);
       if (inp.type === 'checkbox') {
         inp.checked = !!v;
@@ -867,6 +893,7 @@ class NeonHeaderCardV2Editor extends HTMLElement {
     if (vEl && document.activeElement !== vEl && parseFloat(vEl.value) !== pv) vEl.value = pv;
     if (hEl && document.activeElement !== hEl && parseFloat(hEl.value) !== ph) hEl.value = ph;
     this._applyDeps();
+    this._syncPickers();
   }
 }
 
