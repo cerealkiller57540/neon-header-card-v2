@@ -1,4 +1,4 @@
-/* ── neon-header-card-v2 v4.4.7 ── */
+/* ── neon-header-card-v2 v4.5.1 ── */
 /**
  * neon-header-card-v2
  *
@@ -26,6 +26,7 @@
  *     scanline: false
  *     flicker: false
  *     glitch: false      # découpage en bandes (.cyber-title), sans RGB
+ *     hack: false        # piratage : franges de couleur, brouillages, attaques
  *     text_shadow: null
  *   subtitle:
  *     text: "Sous-titre"
@@ -40,6 +41,7 @@
  *     gradient_to: null
  *     flicker: false
  *     glitch: false
+ *     hack: false
  *   shared:
  *     padding: "8px 16px"
  *     bg_color: null
@@ -59,12 +61,18 @@
  *     glitch_speed: 1.5     # 1 = cycles 2,5 s / 3 s
  *     glitch_burst_every: 0 # s en moyenne entre deux salves, 0 = en continu
  *     glitch_burst_len: 1   # s, durée d'une salve
+ *     hack_force: 1         # title.hack / subtitle.hack : amplitude des sauts
+ *     hack_fringe: 1        # franges de couleur permanentes, 0 = aucune
+ *     hack_every: 5.5       # s en moyenne entre deux brouillages, 0 = jamais
+ *     hack_big_every: 30    # s en moyenne entre deux grosses attaques, 0 = jamais
+ *     hack_color_a: '#00e5ff'
+ *     hack_color_b: '#ff1f5a'
  *
  *  title.text / subtitle.text = texte statique (rendu en textContent).
  *  Pour du contenu dynamique (états, templates, HTML), utiliser neon-markdown-card.
  */
 
-const NHV2_VERSION = '4.4.7';
+const NHV2_VERSION = '4.5.1';
 
 // ── Device detection — préfixé NHV2_ ────────────────────────────
 const NHV2_IS_IPAD = /iPad/.test(navigator.userAgent) ||
@@ -123,12 +131,14 @@ function nhv2BuildConfig(raw) {
     glow_color:     r.title?.glow_color    ?? null,
     glow_size:      r.title?.glow_size     ?? 12,
     icon_glow_size: r.title?.icon_glow_size ?? null,
+    icon_glow_color: r.title?.icon_glow_color ?? null,
     gradient:       r.title?.gradient      ?? false,
     gradient_from:  r.title?.gradient_from ?? null,
     gradient_to:    r.title?.gradient_to   ?? null,
     scanline:       NHV2_IS_LOW_POWER ? false : (r.title?.scanline ?? false),
     flicker:        NHV2_IS_LOW_POWER ? false : (r.title?.flicker  ?? false),
     glitch:         NHV2_IS_LOW_POWER ? false : (r.title?.glitch   ?? false),
+    hack:           r.title?.hack          ?? false,
     text_shadow:    r.title?.text_shadow   ?? null,
   };
 
@@ -148,11 +158,13 @@ function nhv2BuildConfig(raw) {
     glow_color:     r.subtitle?.glow_color    ?? null,
     glow_size:      r.subtitle?.glow_size     ?? 6,
     icon_glow_size: r.subtitle?.icon_glow_size ?? null,
+    icon_glow_color: r.subtitle?.icon_glow_color ?? null,
     gradient:       r.subtitle?.gradient      ?? false,
     gradient_from:  r.subtitle?.gradient_from ?? null,
     gradient_to:    r.subtitle?.gradient_to   ?? null,
     flicker:        NHV2_IS_LOW_POWER ? false : (r.subtitle?.flicker ?? false),
     glitch:         NHV2_IS_LOW_POWER ? false : (r.subtitle?.glitch  ?? false),
+    hack:           r.subtitle?.hack       ?? false,
   };
 
   const shared = {
@@ -175,6 +187,12 @@ function nhv2BuildConfig(raw) {
     glitch_speed:       Math.max(.1, nhv2Num(r.shared?.glitch_speed, 1.5)),
     glitch_burst_every: Math.max(0, nhv2Num(r.shared?.glitch_burst_every, 0)),
     glitch_burst_len:   Math.max(.1, nhv2Num(r.shared?.glitch_burst_len, 1)),
+    hack_force:         Math.max(0, nhv2Num(r.shared?.hack_force, 1)),
+    hack_fringe:        Math.max(0, nhv2Num(r.shared?.hack_fringe, 1)),
+    hack_every:         Math.max(0, nhv2Num(r.shared?.hack_every, 5.5)),
+    hack_big_every:     Math.max(0, nhv2Num(r.shared?.hack_big_every, 30)),
+    hack_color_a:       r.shared?.hack_color_a || '#00e5ff',
+    hack_color_b:       r.shared?.hack_color_b || '#ff1f5a',
   };
 
   nhv2CssSafe(title, NHV2_CSS_TEXT);
@@ -191,13 +209,14 @@ function nhv2BuildConfig(raw) {
 // Valeurs de config interpolées dans les déclarations du <style> : une valeur invalide pour sa
 // propriété (`red;}:host{…}` créerait une règle) reprend son défaut.
 const NHV2_CSS_TEXT = {
-  color: ['color', null], icon_color: ['color', null], glow_color: ['color', null],
+  color: ['color', null], icon_color: ['color', null], glow_color: ['color', null], icon_glow_color: ['color', null],
   gradient_from: ['color', null], gradient_to: ['color', null], text_shadow: ['text-shadow', null],
   font_weight: ['font-weight', 600],
 };
 const NHV2_CSS_SHARED = {
   padding: ['padding', '8px 16px'], bg_color: ['background', null], bg_opacity: ['opacity', null],
   border_color: ['border-color', null], border_width: ['border-width', null],
+  hack_color_a: ['color', '#00e5ff'], hack_color_b: ['color', '#ff1f5a'],
   border_style: ['border-style', 'solid'], align_h: ['text-align', 'left'],
 };
 function nhv2CssOk(prop, v) {
@@ -222,6 +241,16 @@ function nhv2Rnd(min, max, dec=2) { return +(Math.random()*(max-min)+min).toFixe
 /* ── i18n FR/EN : la clé est la chaîne française (le français s'affiche tel quel) ── */
 let _lang = 'en';
 const _EN = {
+ "Piratage": "Hacked",
+ "Franges, sauts et attaques du piratage : onglet Commun.": "Hacked fringes, jumps and attacks: Shared tab.",
+ "Sur mobile et iPad : franges de couleur seules, sans animation.": "On mobile and iPad: colour fringes only, no animation.",
+ "Force des sauts": "Jump strength",
+ "Franges (0 = aucune)": "Fringes (0 = none)",
+ "Brouillage toutes les (s)": "Scramble every (s)",
+ "Grosse attaque toutes les (s)": "Big attack every (s)",
+ "0 = jamais. Un appui sur le header déclenche aussi un brouillage.": "0 = never. Tapping the header also triggers a scramble.",
+ "Couleur 1": "Colour 1",
+ "Couleur 2": "Colour 2",
  "0 = glitch en continu. Chaque header tire son propre rythme.": "0 = continuous glitch. Each header picks its own rhythm.",
  "Action au tap": "Tap action",
  "Alignement H": "Horizontal align",
@@ -289,6 +318,9 @@ const _EN = {
  "Sur le titre": "On the title",
  "Taille glow": "Glow size",
  "Taille glow icône": "Icon glow size",
+ "Taille du glow de l'icône": "Icon glow size",
+ "Couleur du glow de l'icône": "Icon glow colour",
+ "défaut : comme le titre": "default: same as the title",
  "Taille icône": "Icon size",
  "Taille police": "Font size",
  "Text-shadow custom (remplace le glow)": "Custom text-shadow (replaces glow)",
@@ -415,6 +447,7 @@ class NeonHeaderCardV2Editor extends HTMLElement {
         .tab-btn.active { background:var(--primary-color); color:#fff; border-color:var(--primary-color); }
         .field { margin-bottom:10px; }
         label { display:block; font-size:11px; color:var(--ned-label); margin-bottom:3px; }
+        input[type=number]::-webkit-inner-spin-button { opacity:1; }
         input[type=text],input[type=number],select,textarea {
           width:100%; box-sizing:border-box; padding:6px 8px; border-radius:6px;
           border:1px solid var(--ned-line); background:var(--card-background-color);
@@ -518,7 +551,7 @@ class NeonHeaderCardV2Editor extends HTMLElement {
         ${this._fontSelect('Police', 'title', 'font_family')}
         <div class="row2">
           ${this._px('Taille police', 'title', 'font_size', '24')}
-          ${this._px('Épaisseur', 'title', 'font_weight', '600')}
+          ${this._number('Épaisseur', 'title', 'font_weight', '100', '900', '100', '600')}
         </div>
         <div class="row2">
           ${this._toggle('Majuscules', 'title', 'uppercase')}
@@ -538,8 +571,9 @@ class NeonHeaderCardV2Editor extends HTMLElement {
           ${this._dep('title.glow', `
             ${this._color('Couleur glow', 'title', 'glow_color', '#00fff9')}
             ${this._px('Taille glow', 'title', 'glow_size', '12')}
-            ${this._px('Taille glow icône', 'title', 'icon_glow_size', this._get('title','glow_size') || '12')}
           `)}
+          ${this._px("Taille du glow de l'icône", 'title', 'icon_glow_size', this._get('title','glow_size') || '12')}
+          ${this._color("Couleur du glow de l'icône", 'title', 'icon_glow_color', this._get('title','glow_color') || '#00fff9')}
         `)}
         ${this._grp('title.fx.grad', 'Dégradé', `
           ${this._toggle('Gradient', 'title', 'gradient')}
@@ -555,6 +589,8 @@ class NeonHeaderCardV2Editor extends HTMLElement {
           </div>
           ${this._toggle('Glitch découpage', 'title', 'glitch')}
           ${this._dep('title.glitch', `<p class="hint">${_t(`Style, force, vitesse et salves du glitch : onglet Commun.`)}</p>`)}
+          ${this._toggle('Piratage', 'title', 'hack')}
+          ${this._dep('title.hack', `<p class="hint">${_t(`Franges, sauts et attaques du piratage : onglet Commun.`)}</p>`)}
         `)}
         ${this._grp('title.fx.adv', 'Avancé', `
           ${this._input('Text-shadow custom (remplace le glow)', 'title', 'text_shadow', 'text', '0 0 10px #00fff9')}
@@ -595,8 +631,9 @@ class NeonHeaderCardV2Editor extends HTMLElement {
           ${this._dep('subtitle.glow', `
             ${this._color('Couleur glow', 'subtitle', 'glow_color', '#00fff9')}
             ${this._px('Taille glow', 'subtitle', 'glow_size', '6')}
-            ${this._px('Taille glow icône', 'subtitle', 'icon_glow_size', this._get('subtitle','glow_size') || '6')}
           `)}
+          ${this._px("Taille du glow de l'icône", 'subtitle', 'icon_glow_size', this._get('subtitle','glow_size') || '6')}
+          ${this._color("Couleur du glow de l'icône", 'subtitle', 'icon_glow_color', this._get('subtitle','glow_color') || '#00fff9')}
         `)}
         ${this._grp('subtitle.fx.grad', 'Dégradé', `
           ${this._toggle('Gradient', 'subtitle', 'gradient')}
@@ -611,6 +648,8 @@ class NeonHeaderCardV2Editor extends HTMLElement {
             ${this._toggle('Glitch découpage', 'subtitle', 'glitch')}
           </div>
           ${this._dep('subtitle.glitch', `<p class="hint">${_t(`Style, force, vitesse et salves du glitch : onglet Commun.`)}</p>`)}
+          ${this._toggle('Piratage', 'subtitle', 'hack')}
+          ${this._dep('subtitle.hack', `<p class="hint">${_t(`Franges, sauts et attaques du piratage : onglet Commun.`)}</p>`)}
         `)}
       `)}
     `;
@@ -661,6 +700,23 @@ class NeonHeaderCardV2Editor extends HTMLElement {
             ${this._number('Durée salve (s)', 'shared', 'glitch_burst_len', '0.1', '10', '0.1', '1')}
           </div>
         `)}
+      `)}
+
+      ${this._grp('shared.hack', 'Piratage', `
+        ${['title','both'].includes(this._config?.mode ?? 'title') ? this._toggle('Sur le titre', 'title', 'hack') : ''}
+        ${['subtitle','both'].includes(this._config?.mode ?? 'title') ? this._toggle('Sur le sous-titre', 'subtitle', 'hack') : ''}
+        <p class="hint">${_t(`Sur mobile et iPad : franges de couleur seules, sans animation.`)}</p>
+        <div class="row2">
+          ${this._number('Force des sauts', 'shared', 'hack_force', '0', '5', '0.1', '1')}
+          ${this._number('Franges (0 = aucune)', 'shared', 'hack_fringe', '0', '5', '0.1', '1')}
+        </div>
+        <div class="row2">
+          ${this._number('Brouillage toutes les (s)', 'shared', 'hack_every', '0', '120', '0.5', '5.5')}
+          ${this._number('Grosse attaque toutes les (s)', 'shared', 'hack_big_every', '0', '600', '5', '30')}
+        </div>
+        <p class="hint">${_t(`0 = jamais. Un appui sur le header déclenche aussi un brouillage.`)}</p>
+        ${this._color('Couleur 1', 'shared', 'hack_color_a', '#00e5ff')}
+        ${this._color('Couleur 2', 'shared', 'hack_color_b', '#ff1f5a')}
       `)}
 
       ${this._grp('shared.tap', 'Interaction', `
@@ -897,6 +953,73 @@ class NeonHeaderCardV2Editor extends HTMLElement {
   }
 }
 
+// Champs numériques à flèches : clé → { base, pas, min, max, px }.
+// base = valeur réelle quand le champ est vide (nombre, ou fonction de n(clé) pour un défaut qui dépend d'un autre champ).
+// px = CSS posé tel quel par la card : un nombre nu reçoit l'unité.
+// Une valeur en em, rem ou clamp() garde un champ texte : un type=number l'afficherait vide.
+((Editor, table) => {
+  const P = Editor.prototype, NB = /^\s*(-?(?:\d+\.?\d*|\.\d+))\s*(?:px)?\s*$/;
+  const nb = v => { const m = NB.exec(v ?? ''); return m ? +m[1] : null; };
+  const cle = el => (el.dataset.section ? el.dataset.section + '.' : '') + (el.dataset.key || el.dataset.k || '');
+  const def = k => table[k] || table[k.replace(/\.\d+\./, '.*.')];
+  const champs = ed => [...(ed.shadowRoot || ed).querySelectorAll('input')].filter(el => /^(text|number)$/.test(el.type) && def(cle(el)));
+  const libre = el => el.getRootNode().activeElement !== el;
+  const base = (ed, k) => {
+    const b = def(k)?.base;
+    return typeof b === 'function' ? b(q => nb(champs(ed).find(el => cle(el) === q)?.value) ?? base(ed, q), ed) : b;
+  };
+  const montre = ed => champs(ed).filter(libre).forEach(el => {
+    const k = cle(el), d = def(k), v = String(el.value).trim(), n = nb(v);
+    el.type = v && n === null ? 'text' : 'number';
+    if (d.pas != null) el.step = d.pas;
+    if (d.min != null) el.min = d.min;
+    if (d.max != null) el.max = d.max;
+    el.value = n ?? v;
+    if (d.base != null) el.placeholder = base(ed, k);
+  });
+  // champ vide : les flèches partent du défaut affiché, pas de zéro
+  const amorce = (ed, el) => {
+    if (el?.type !== 'number' || el.value !== '' || el.validity.badInput) return;
+    const b = base(ed, cle(el)) ?? nb(el.placeholder);
+    if (b != null) { el.value = b; el._amorce = true; }
+  };
+  const branche = ed => {
+    if (ed._fleches) return;
+    ed._fleches = true;
+    const r = ed.shadowRoot || ed;
+    r.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && e.offsetX > e.target.offsetWidth - 28) amorce(ed, e.target); }, true);
+    r.addEventListener('keydown', e => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') amorce(ed, e.target); }, true);
+    r.addEventListener('input', e => { e.target._amorce = false; }, true);
+    const annule = e => { if (e.target._amorce) { e.target.value = ''; e.target._amorce = false; } };
+    r.addEventListener('pointerup', annule, true);
+    r.addEventListener('focusout', e => { annule(e); setTimeout(() => montre(ed)); });
+  };
+  for (const m of ['_render', '_renderEditor', '_build', '_syncValues', '_sync', '_buildEditor', '_syncEditor']) {
+    const f = P[m];
+    if (f) P[m] = function (...a) {
+      champs(this).filter(libre).forEach(el => { el.type = 'text'; });
+      const r = f.apply(this, a);
+      branche(this); montre(this);
+      return r;
+    };
+  }
+  if (Object.values(table).some(d => d.px)) {
+    const f = P._set;
+    P._set = function (k, v, ...a) { return f.call(this, k, def(k)?.px && v !== '' && nb(v) !== null ? nb(v) + 'px' : v, ...a); };
+  }
+})(NeonHeaderCardV2Editor, {
+  'title.font_size': { base: 24, pas: 1, min: 1 },
+  'title.icon_size': { base: n => Math.round(n('title.font_size') * 1.2), pas: 1, min: 1 },
+  'title.font_weight': { base: 600, pas: 100, min: 100, max: 900 },
+  'title.letter_spacing': { base: 0.5, pas: 0.1, min: -20 },
+  'title.glow_size': { base: 12, pas: 1, min: 1 },
+  'title.icon_glow_size': { base: n => n('title.glow_size'), pas: 1, min: 0 },
+  'subtitle.font_size': { base: 13, pas: 1, min: 1 },
+  'subtitle.icon_size': { base: n => n('subtitle.font_size'), pas: 1, min: 1 },
+  'subtitle.letter_spacing': { base: 0, pas: 0.1, min: -20 },
+  'subtitle.glow_size': { base: 6, pas: 1, min: 1 },
+  'subtitle.icon_glow_size': { base: n => n('subtitle.glow_size'), pas: 1, min: 0 },
+});
 customElements.define('neon-header-card-v2-editor', NeonHeaderCardV2Editor);
 
 // ════════════════════════════════════════════════════════════════
@@ -918,6 +1041,7 @@ class NeonHeaderCardV2 extends HTMLElement {
     this._scanDur   = nhv2Rnd(6, 10);
     this._gPhase    = Math.random();   // déphasage du glitch : les headers ne glitchent pas en chœur
     this._gTimer    = null;
+    this._hTimers   = {};
   }
 
   static getConfigElement() { return document.createElement('neon-header-card-v2-editor'); }
@@ -955,6 +1079,7 @@ class NeonHeaderCardV2 extends HTMLElement {
   _cleanup() {
     if (this._ac) { this._ac.abort(); this._ac = null; }
     this._glitchStop();
+    this._hackStop();
   }
 
   /* salves aléatoires : attente burst_every × (0,5..1,5), puis classe nhv2-gon pendant burst_len */
@@ -978,6 +1103,51 @@ class NeonHeaderCardV2 extends HTMLElement {
     if (this._gTimer) { clearTimeout(this._gTimer); this._gTimer = null; }
   }
 
+  /* attentes tirées à chaque fois : réglage × (0,5..1,5). Brouillage : une minuterie par texte ; grosse attaque : tout le header */
+  _hackStart() {
+    this._hackStop();
+    const c = this._config, sh = c?.shared;
+    if (NHV2_IS_LOW_POWER || !sh) return;
+    const zones = ['title', 'subtitle'].filter(z => c[z].hack && (c.mode === z || c.mode === 'both'));
+    if (!zones.length) return;
+    const boucle = (nom, moyenne, min, action) => {
+      if (!(moyenne > 0)) return;
+      const next = () => {
+        this._hTimers[nom] = setTimeout(() => { action(); next(); }, Math.max(min, moyenne * (.5 + Math.random()) * 1000));
+      };
+      next();
+    };
+    // 1100 ms : le brouillage en dure 1030, le suivant ne le coupe pas
+    for (const z of zones) boucle(z, sh.hack_every, 1100, () => this._hackZap(z));
+    boucle('big', sh.hack_big_every, 0, () => this._hackHit(true));
+  }
+
+  _hackStop() {
+    for (const t of Object.values(this._hTimers)) clearTimeout(t);
+    this._hTimers = {};
+    clearTimeout(this._hOff);
+    this.shadowRoot.querySelector('ha-card.nhv2-card')?.classList.remove('nhv2-hit', 'nhv2-big');
+    for (const hk of this.shadowRoot.querySelectorAll('.hk.zap')) hk.classList.remove('zap');
+  }
+
+  _hackZap(zone) {
+    const hk = this.shadowRoot.querySelector(`.nhv2-${zone} .hk`);
+    if (!hk || this.shadowRoot.querySelector('.nhv2-hit')) return;
+    hk.classList.add('zap');
+    clearTimeout(this._hTimers[zone + 'Off']);
+    this._hTimers[zone + 'Off'] = setTimeout(() => hk.classList.remove('zap'), 1040);
+  }
+
+  _hackHit(big) {
+    const card = this.shadowRoot.querySelector('ha-card.nhv2-card');
+    if (NHV2_IS_LOW_POWER || !card) return;
+    for (const hk of this.shadowRoot.querySelectorAll('.hk.zap')) hk.classList.remove('zap');
+    card.classList.add('nhv2-hit');
+    if (big) card.classList.add('nhv2-big');
+    clearTimeout(this._hOff);
+    this._hOff = setTimeout(() => card.classList.remove('nhv2-hit', 'nhv2-big'), big ? 620 : 260);
+  }
+
   connectedCallback() {
     // Tab switch: shadow DOM content persists — just re-attach observers, no re-render
     if (!this._rendered && this._config && this._hass) { this._cleanup(); this._render(); return; }
@@ -985,6 +1155,7 @@ class NeonHeaderCardV2 extends HTMLElement {
     if (card && this._rendered) {
       this._reattachObservers(card);
       this._glitchStart();
+      this._hackStart();
     }
   }
 
@@ -1014,8 +1185,16 @@ class NeonHeaderCardV2 extends HTMLElement {
 
     // glitch : <span.gt data-text><span.t><span.t2>texte</span></span></span> (::before/::after = les copies)
     // sur un span et pas sur le div : en mode both, .nhv2-subtitle::before est déjà le divider
-    const fill = (el, txt, glitch) => {
-      if (!el) return;
+    // piratage : <span.hk data-text><span.hki>…</span></span>, autour du texte ou du glitch : les deux se cumulent
+    const fill = (hote, txt, glitch, hack) => {
+      if (!hote) return;
+      let el = hote;
+      if (hack && txt) {
+        const hk = document.createElement('span');
+        el = document.createElement('span');
+        hk.className = 'hk'; el.className = 'hki';
+        hk.dataset.text = txt; hk.appendChild(el); hote.replaceChildren(hk);
+      }
       if (!glitch || !txt) { el.textContent = txt; return; }
       const gt = document.createElement('span'), a = document.createElement('span'), b = document.createElement('span');
       gt.className = 'gt'; a.className = 't'; b.className = 't2';
@@ -1023,9 +1202,9 @@ class NeonHeaderCardV2 extends HTMLElement {
       a.appendChild(b); gt.appendChild(a); el.replaceChildren(gt);
     };
     if (mode === 'title' || mode === 'both')
-      fill(this.shadowRoot.querySelector('.nhv2-title'), String(c.title.text ?? '').trim(), c.title.glitch);
+      fill(this.shadowRoot.querySelector('.nhv2-title'), String(c.title.text ?? '').trim(), c.title.glitch, c.title.hack);
     if (mode === 'subtitle' || mode === 'both')
-      fill(this.shadowRoot.querySelector('.nhv2-subtitle'), String(c.subtitle.text ?? '').trim(), c.subtitle.glitch);
+      fill(this.shadowRoot.querySelector('.nhv2-subtitle'), String(c.subtitle.text ?? '').trim(), c.subtitle.glitch, c.subtitle.hack);
   }
 
 
@@ -1068,7 +1247,7 @@ class NeonHeaderCardV2 extends HTMLElement {
     const tGradTo      = t.gradient_to   || 'var(--accent-color, #FF50A0)';
     // glitch : le dégradé passe sur .t2 + copies (le clip-path des enfants ne troue pas le background-clip du parent)
     const tGradCSS     = !t.gradient ? ''
-      : t.glitch ? '-webkit-text-fill-color:transparent;'
+      : t.glitch || t.hack ? '-webkit-text-fill-color:transparent;'
       : `background:linear-gradient(90deg,${tGradFrom},${tGradTo});-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;`;
     const tFlickAnim   = t.flicker  ? `animation:nhv2-flicker ${this._flickDur}s ease-in-out infinite ${this._flickOff}s;` : '';
 
@@ -1088,7 +1267,7 @@ class NeonHeaderCardV2 extends HTMLElement {
     const sGradFrom    = s.gradient_from || 'var(--primary-color, #00E8FF)';
     const sGradTo      = s.gradient_to   || 'var(--accent-color, #FF50A0)';
     const sGradCSS     = !s.gradient ? ''
-      : s.glitch ? '-webkit-text-fill-color:transparent;'
+      : s.glitch || s.hack ? '-webkit-text-fill-color:transparent;'
       : `background:linear-gradient(90deg,${sGradFrom},${sGradTo});-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;`;
     const sFlickAnim   = s.flicker  ? `animation:nhv2-flicker ${this._flickDur}s ease-in-out infinite ${this._flickOff}s;` : '';
 
@@ -1107,8 +1286,11 @@ class NeonHeaderCardV2 extends HTMLElement {
     const activeIconSize  = mode === 'subtitle' ? sIconSize  : tIconSize;
     const activeGlowColor = mode === 'subtitle' ? sGlowColor : tGlowColor;
     const activeGlowSize  = mode === 'subtitle' ? sGlowSize  : tGlowSize;
-    const activeIconGlowSize = parseFloat(mode === 'subtitle' ? s.icon_glow_size : t.icon_glow_size) || activeGlowSize;
     const activeGlowEnabled = mode === 'subtitle' ? s.glow : t.glow;
+    // Champ vide = glow du texte ; une valeur propre à l'icône l'emporte, même texte sans glow ; 0 = aucun.
+    const iconSrc = mode === 'subtitle' ? s : t, ownGlow = parseFloat(iconSrc.icon_glow_size);
+    const iconGlowSize = ownGlow >= 0 ? ownGlow : activeGlowSize, iconGlowColor = iconSrc.icon_glow_color || activeGlowColor;
+    const iconGlowOn = iconGlowSize > 0 && (activeGlowEnabled || ownGlow > 0 || iconSrc.icon_glow_color);
 
     // bg
     let bgStyle = '';
@@ -1144,6 +1326,11 @@ class NeonHeaderCardV2 extends HTMLElement {
       t.glitch && t.gradient ? `linear-gradient(90deg,${tGradFrom},${tGradTo})` : null,
       s.glitch && s.gradient ? `linear-gradient(90deg,${sGradFrom},${sGradTo})` : null) : '';
     const gBurst = glitchAny && sh.glitch_burst_every > 0;
+
+    const hackCss = (t.hack && showTitle) || (s.hack && showSubtitle) ? this._hackCss(sh, [
+      t.hack && { sel: '.nhv2-title', shadow: tGlowShadow, grad: t.gradient && `linear-gradient(90deg,${tGradFrom},${tGradTo})`, glitch: t.glitch },
+      s.hack && { sel: '.nhv2-subtitle', shadow: sGlowShadow, grad: s.gradient && `linear-gradient(90deg,${sGradFrom},${sGradTo})`, glitch: s.glitch },
+    ].filter(Boolean)) : '';
 
     const tpl = document.createElement('template');
     tpl.innerHTML = `
@@ -1269,10 +1456,10 @@ class NeonHeaderCardV2 extends HTMLElement {
           --mdc-icon-size: ${activeIconSize};
           color: ${activeIconColor};
           overflow: visible;
-          ${!activeGlowEnabled ? ''
+          ${!iconGlowOn ? ''
             : mode === 'subtitle'
-            ? `filter:drop-shadow(0 0 ${Math.round(activeIconGlowSize*.3)}px ${activeGlowColor}) drop-shadow(0 0 ${Math.round(activeIconGlowSize*.6)}px ${activeGlowColor});`
-            : `filter:drop-shadow(0 0 ${Math.round(activeIconGlowSize*.2)}px #fff) drop-shadow(0 0 ${Math.round(activeIconGlowSize*.4)}px ${activeGlowColor}) drop-shadow(0 0 ${Math.round(activeIconGlowSize*.8)}px ${activeGlowColor}) drop-shadow(0 0 ${activeIconGlowSize}px ${activeGlowColor});`}
+            ? `filter:drop-shadow(0 0 ${Math.round(iconGlowSize*.3)}px ${iconGlowColor}) drop-shadow(0 0 ${Math.round(iconGlowSize*.6)}px ${iconGlowColor});`
+            : `filter:drop-shadow(0 0 ${Math.round(iconGlowSize*.2)}px #fff) drop-shadow(0 0 ${Math.round(iconGlowSize*.4)}px ${iconGlowColor}) drop-shadow(0 0 ${Math.round(iconGlowSize*.8)}px ${iconGlowColor}) drop-shadow(0 0 ${iconGlowSize}px ${iconGlowColor});`}
           ${t.flicker ? tFlickAnim : ''}
         }
 
@@ -1338,12 +1525,14 @@ class NeonHeaderCardV2 extends HTMLElement {
         }` : ''}
 
         ${glitchCss}
+        ${hackCss}
 
         @media (prefers-reduced-motion: reduce) {
           .nhv2-title, .nhv2-subtitle, .nhv2-icon-wrap ha-icon,
           .nhv2-scanlines::before, .nhv2-scanlines::after,
           .gt .t, .gt .t2 { animation: none !important; }
-          .gt::before, .gt::after { animation: none !important; visibility: hidden; }
+          .gt::before, .gt::after, .hk::before, .hk::after { animation: none !important; visibility: hidden; }
+          .hk, .nhv2-icon-wrap, .nhv2-wrap::before { animation: none !important; }
         }
       </style>
 
@@ -1372,6 +1561,7 @@ class NeonHeaderCardV2 extends HTMLElement {
     // Click handler
     this._reattachObservers(this.shadowRoot.querySelector('ha-card.nhv2-card'));
     this._glitchStart();
+    this._hackStart();
 
     this._rendered = true;
   }
@@ -1423,6 +1613,61 @@ class NeonHeaderCardV2 extends HTMLElement {
         .nhv2-gb:not(.nhv2-gon) .gt .t, .nhv2-gb:not(.nhv2-gon) .gt .t2 { animation:none; }`;
   }
 
+  /* CSS du piratage : franges de couleur permanentes, brouillage bref (.zap : 2 copies colorées,
+   * une bande chacune), grosse attaque (.nhv2-big : barres, texte et icône décalés). Mesures en em : l'effet
+   * suit la taille du texte. */
+  _hackCss(sh, zones) {
+    const f = sh.hack_force, A = sh.hack_color_a, B = sh.hack_color_b, anime = !NHV2_IS_LOW_POWER;
+    const em = (n, k = f) => `${(n * k).toFixed(3)}em`, d = em(.057, sh.hack_fringe);
+    const saut = (haut, bas, x) => `opacity:.95;clip-path:inset(${haut}% -10% ${bas}% -10%);transform:translateX(${em(x)});`;
+    const css = zones.map(({ sel, shadow, grad, glitch }) => {
+      const propre = shadow.replace(/^\s*text-shadow:\s*|;\s*$/g, '').trim();
+      const halo = propre && propre !== 'none' ? `,${propre}` : '';
+      if (!sh.hack_fringe) return grad && !glitch ? `${sel} .hki { background:${grad}; -webkit-background-clip:text; background-clip:text; }` : '';
+      // dégradé : une ombre de texte se peint PAR-DESSUS le fond découpé, les franges passent donc en filtre
+      return grad
+        ? `${sel} .hki { ${glitch ? '' : `background:${grad}; -webkit-background-clip:text; background-clip:text;`} filter:drop-shadow(-${d} 0 ${B}) drop-shadow(${d} 0 ${A}); }`
+        : `${sel} .hki { text-shadow:-${d} 0 ${B},${d} 0 ${A}${halo}; }`;
+    }).join('\n');
+    return `
+        .hk { position:relative; display:inline-block; max-width:100%; }
+        .hki { display:inline-block; max-width:100%; }
+        ${css}
+        ${!anime ? '' : `
+        .hk::before, .hk::after {
+          content:attr(data-text); position:absolute; inset:0; white-space:inherit; pointer-events:none;
+          opacity:0; text-shadow:none;
+        }
+        .hk::before { color:${A}; -webkit-text-fill-color:${A}; }
+        .hk::after  { color:${B}; -webkit-text-fill-color:${B}; }
+        .hk.zap::before { animation:nhv2-hk .48s steps(1); }
+        .hk.zap::after  { animation:nhv2-hk .48s steps(1) .55s reverse; }
+        @keyframes nhv2-hk {
+          0%  { ${saut(18, 58, -.2)} }
+          23% { ${saut(55, 22, .25)} }
+          46% { ${saut(35, 48, -.11)} }
+          69%,100% { opacity:0; }
+        }
+        .nhv2-hit .hk::before { animation:nhv2-hkj .13s steps(1) infinite; }
+        .nhv2-hit .hk::after  { animation:nhv2-hkj .17s steps(1) infinite reverse; }
+        @keyframes nhv2-hkj {
+          0%  { ${saut(12, 62, -.23)} }
+          34% { ${saut(52, 24, .27)} }
+          67% { ${saut(34, 50, -.14)} }
+        }
+        .nhv2-wrap::before {
+          content:''; position:absolute; inset:0; pointer-events:none; opacity:0; z-index:3;
+          background:linear-gradient(180deg,transparent 12%,color-mix(in srgb,${A} 40%,transparent) 12% 15%,transparent 15% 38%,
+            rgba(255,255,255,.4) 38% 40%,transparent 40% 61%,color-mix(in srgb,${B} 47%,transparent) 61% 67%,transparent 67% 84%,
+            color-mix(in srgb,${A} 33%,transparent) 84% 86%,transparent 86%);
+        }
+        .nhv2-big .nhv2-wrap::before { animation:nhv2-hkt .2s steps(1) 3; }
+        .nhv2-big .hk, .nhv2-big .nhv2-icon-wrap { animation:nhv2-hks .2s steps(1) 3; }
+        @keyframes nhv2-hkt { 0%{opacity:1;transform:none} 30%{opacity:.8;transform:translateY(12%)} 60%{opacity:1;transform:scaleY(-1)} 85%,100%{opacity:0} }
+        @keyframes nhv2-hks { 0%{transform:translateX(${(5 * f).toFixed(1)}px)} 30%{transform:translateX(${(-7 * f).toFixed(1)}px);opacity:.6} 60%{transform:translateX(${(3 * f).toFixed(1)}px)} 85%,100%{transform:none} }
+        `}`;
+  }
+
   /* vider le shadowRoot SAUF le <card-mod> posé par le thème (card-mod-card) à la création :
    * card-mod ne le remet pas quand la card se reconstruit. Renvoie ce <card-mod> (ou null) :
    * _render insère ses nœuds AVANT lui, ordre d'origine gardé. (mécanisme nixie 1.4.1) */
@@ -1440,6 +1685,7 @@ class NeonHeaderCardV2 extends HTMLElement {
     if (interactive && !this._ac) {
       this._ac = new AbortController();
       card.addEventListener('click', () => {
+        this._hackHit(false);
         if (sh.tap_action === 'navigate' && sh.navigation_path) this._navigate(sh.navigation_path);
         else if (sh.tap_action === 'more-info' && sh.entity) this._moreInfo(sh.entity);
       }, { signal: this._ac.signal });

@@ -28,6 +28,7 @@ A section header you can put above any group of cards. It draws a title, a subti
 - **Neon glow** (`glow`, `glow_color`, `glow_size`), **two-colour gradient text**, raw `text_shadow`.
 - **Flicker** and **CRT scanline** on the title, **flicker** on the subtitle.
 - **Slice glitch**: the text is cut into bands that slide sideways, with no RGB fringes. The copies inherit the colour, gradient and glow of the text. Continuous or in random bursts, tuned in `shared`.
+- **Hacked effect** (`hack`): permanent colour fringes, short scrambles and rarer full-header attacks, at random intervals. It can be combined with the slice glitch.
 - **Frame**: padding, background colour and opacity, optional blur, border colour, width, style and radius, horizontal and vertical alignment.
 - **Tap action**: none, navigate to a path, or open an entity's more-info dialog.
 - **Visual editor** with collapsible groups; options that depend on others only show when relevant.
@@ -86,6 +87,21 @@ shared:
   glitch_burst_len: 1.5     # seconds per burst
 ```
 
+With the hacked effect on both texts:
+
+```yaml
+type: custom:neon-header-card-v2
+mode: both
+title:
+  text: DNS_CORE
+  hack: true
+subtitle:
+  text: port 53
+  hack: true
+```
+
+On phones and tablets, only the colour fringes are shown, without animation.
+
 Each card draws its own random phase and burst timing, so several headers on a page never glitch in sync.
 
 ## ⚙️ Options
@@ -108,11 +124,13 @@ Each card draws its own random phase and burst timing, so several headers on a p
 | `uppercase` / `italic` | `false` | Text style |
 | `color` | theme | Text colour |
 | `glow` / `glow_color` / `glow_size` | `false` / — / `12` (title), `6` (subtitle) | Neon glow |
-| `icon_glow_size` | `glow_size` | Icon glow radius, independent of the text glow — a larger value spreads the halo thinner and keeps thin icons crisp |
+| `icon_glow_size` | `glow_size` | Icon glow radius, independent of the text glow — a larger value spreads the halo thinner and keeps thin icons crisp. `0` = no icon glow |
+| `icon_glow_color` | `glow_color` | Icon glow colour |
 | `gradient` / `gradient_from` / `gradient_to` | `false` | Two-colour gradient text |
 | `flicker` | `false` | Neon flicker |
 | `scanline` | `false` | CRT scanline (title only) |
 | `glitch` | `false` | Slice glitch, tuned by the `glitch_*` options in `shared` |
+| `hack` | `false` | Hacked effect, tuned by the `hack_*` options in `shared` |
 | `text_shadow` | — | Raw `text-shadow` (title only) |
 
 **`shared:`** (frame, action and glitch)
@@ -131,6 +149,11 @@ Each card draws its own random phase and burst timing, so several headers on a p
 | `glitch_speed` | `1.5` | Speed, `1` = cycles of 2.5 s / 3 s |
 | `glitch_burst_every` | `0` | Mean seconds between random bursts, `0` = continuous |
 | `glitch_burst_len` | `1` | Seconds per burst |
+| `hack_force` | `1` | Hacked effect: jump amplitude |
+| `hack_fringe` | `1` | Width of the permanent colour fringes, `0` = none |
+| `hack_every` | `5.5` | Mean seconds between two scrambles, `0` = never |
+| `hack_big_every` | `30` | Mean seconds between two full-header attacks, `0` = never |
+| `hack_color_a` / `hack_color_b` | `#00e5ff` / `#ff1f5a` | The two fringe colours |
 
 ## ❓ FAQ
 
