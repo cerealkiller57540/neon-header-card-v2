@@ -11,15 +11,13 @@
 
 [![Open your Home Assistant instance and open this repository in HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=cerealkiller57540&repository=neon-header-card-v2&category=plugin)
 
-<img src="https://raw.githubusercontent.com/cerealkiller57540/neon-header-card-v2/main/images/main.png" alt="Six neon headers: a gradient title with an icon, a yellow title with a subtitle, a glitching red-to-orange title, a green flickering title with scanlines, a centred title with the icon on top, and a framed pink title" width="760">
-
-<img src="https://raw.githubusercontent.com/cerealkiller57540/neon-header-card-v2/main/images/live.webp" alt="Three neon section headers (Meteo, Energie, Confort) animating: scanlines, a glitching title" width="760">
+<img src="https://raw.githubusercontent.com/cerealkiller57540/neon-header-card-v2/main/images/main.webp" alt="Six animated neon headers, each under a different theme: a title with an icon, a title with a subtitle, a cyan DNS_CORE title that glitches, a centred title with the icon on top, a framed pink title and a green terminal-style title" width="760">
 
 </div>
 
 A section header you can put above any group of cards. It draws a title, a subtitle or both, with an `mdi:` icon, and nothing else: no template engine, no entity states, so it stays cheap even when a dashboard carries thirty of them. Every effect is opt-in and switched off on phones and tablets (like `flicker`), and under `prefers-reduced-motion`.
 
-*Screenshots taken on a dashboard with the Neo Tokyo theme. The card has no background of its own: the frame and the blurred city come from the theme.*
+*Each header is shown under a different theme. The card has no background of its own: the frame and the backdrop come from the theme.*
 
 ## ✨ Features
 
@@ -165,7 +163,7 @@ Each card draws its own random phase and burst timing, so several headers on a p
 
 **Does the card contact Google Fonts?** Not by default. Text inherits your theme font and no request leaves your Home Assistant. Only if you set a name in `font_family` (title, subtitle or shared) does the card load that family from `fonts.googleapis.com`. Leave it empty to keep everything local: any name you enter, even a font already on your device, is requested from Google.
 
-**Which theme is in the screenshots?** Neo Tokyo, the author's own dark theme (not published). The card works with any theme.
+**Which theme is in the screenshots?** Six different dark themes, one per header, to show how the card follows yours. It works with any theme.
 
 ## 🙏 Credits
 
